@@ -106,6 +106,7 @@ textarea{width:100%;min-height:130px;padding:10px 14px;border-radius:8px;border:
 <dialog id="dpic" aria-label="Bild ansehen"><div class="in"><div class="pic"><img id="pimg" alt="Gespeichertes Bild im Rahmen"></div>
  <div class="row"><button class="pill" id="psave">Herunterladen</button><button class="pill" id="pshare" hidden>Teilen</button><button class="pill red" id="pdel">Löschen</button><button class="pill full" id="pclose">Zurück</button></div></div></dialog>
 <dialog id="dset" aria-label="Einrichten"><div class="in form"><div class="head"><h2>Einrichten</h2><button class="pill full" id="sclose">Fertig</button></div>
+ <div class="f" id="ffull"><b>Ganzer Bildschirm</b><div class="row"><button class="pill" id="full">Vollbild einschalten</button></div><small id="fullinfo"></small></div>
  <div class="f"><b>Logo im Schild</b><div class="row"><button class="pill" id="lpick">Logo auswählen</button><button class="pill red" id="ldel" hidden>Entfernen</button></div><small>PNG, JPG oder SVG. Leere Ränder werden automatisch abgeschnitten.</small></div>
  <div class="f"><b>Farbe des Schilds</b><div class="row"><div class="seg" id="shield"><button data-v="hell">Elfenbein</button><button data-v="dunkel">Dunkelrot</button></div></div><small>Dunkelrot passt zu weißen Logos.</small></div>
  <div class="f"><b id="lt">Text auf der Plakette</b><input type="text" id="ptext" maxlength="34" aria-labelledby="lt" autocomplete="off"></div>
@@ -113,7 +114,6 @@ textarea{width:100%;min-height:130px;padding:10px 14px;border-radius:8px;border:
  <div class="f"><b id="lkt">Link zum OneDrive-Ordner</b><input type="text" inputmode="url" id="plink" maxlength="600" placeholder="https://" aria-labelledby="lkt" autocomplete="off" autocapitalize="off" spellcheck="false"><small id="lkinfo"></small></div>
  <div class="f"><b>Countdown</b><div class="row"><div class="seg" id="secs"><button data-v="3">3 Sek.</button><button data-v="5">5 Sek.</button><button data-v="10">10 Sek.</button></div></div></div>
  <div class="f" id="fauto"><b>Jedes Bild zusätzlich herunterladen</b><div class="row"><div class="seg" id="auto"><button data-v="1">Ja</button><button data-v="0">Nein</button></div></div><small>Legt jedes behaltene Bild sofort im Download-Ordner des Tablets ab.</small></div>
- <div class="f" id="ffull"><b>Anzeige</b><div class="row"><button class="pill" id="full">Vollbild ein/aus</button></div></div>
  <small style="color:var(--soft);font-size:16px">Alle Bilder bleiben auf diesem Gerät, in diesem Browser. Vor dem Löschen der Browserdaten bitte über „Galerie“ und „Alle herunterladen“ sichern.</small>
 </div></dialog>
 <input type="file" id="fcam" accept="image/*" capture="user" hidden><input type="file" id="flogo" accept="image/*" hidden>
@@ -268,8 +268,12 @@ $('ldel').onclick=()=>{S.logo='';logo=null;keepS();showAdd();buildFrames()};
 $('flogo').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const u=URL.createObjectURL(f);try{const i=await img(u),w0=i.naturalWidth||1000,h0=i.naturalHeight||500,svg=/svg/.test(f.type),q=svg?1000/Math.max(w0,h0):Math.min(1,1000/Math.max(w0,h0)),c=cv(Math.max(1,w0*q),Math.max(1,h0*q)),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(i,0,0,c.width,c.height);
  const w=c.width,h=c.height,D=x.getImageData(0,0,w,h).data;let a=w,b=h,r=-1,d=-1;for(let y=0;y<h;y++)for(let X=0;X<w;X++){const p=(y*w+X)*4;if(Math.abs(D[p+3]-D[3])>16||D[p+3]>16&&Math.abs(D[p]-D[0])+Math.abs(D[p+1]-D[1])+Math.abs(D[p+2]-D[2])>30){if(X<a)a=X;if(X>r)r=X;if(y<b)b=y;if(y>d)d=y}}
  if(r<a||d<b){a=b=0;r=w-1;d=h-1}const k=cv(r-a+1,d-b+1);k.getContext('2d').drawImage(c,-a,-b);S.logo=k.toDataURL('image/png');logo=await img(S.logo);keepS();showAdd();await buildFrames();toast('Das Logo sitzt im Schild.')}catch{toast('Dieses Logo lässt sich nicht lesen. Bitte als PNG oder JPG versuchen.')}finally{URL.revokeObjectURL(u)}};
-$('full').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch{}};
-$('ffull').hidden=!document.fullscreenEnabled;$('fauto').hidden=inClaude;
+const root=document.documentElement,fsOn=()=>document.fullscreenElement||document.webkitFullscreenElement,fsOk=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled)&&!!(root.requestFullscreen||root.webkitRequestFullscreen),app=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const homeTip=ios?'In Safari auf „Teilen“ und dann auf „Zum Home-Bildschirm“ tippen. Die Fotobox danach über das neue Symbol starten, dann füllt sie den ganzen Bildschirm.':'Im Browsermenü „Zum Startbildschirm hinzufügen“ wählen. Die Fotobox danach über das neue Symbol starten.';
+const fsText=m=>{$('full').hidden=!fsOk||app;$('full').textContent=fsOn()?'Vollbild beenden':'Vollbild einschalten';$('fullinfo').textContent=m||(app?'Die Fotobox läuft bereits im Vollbild.':fsOk?'':inClaude?'Hier in der Vorschau nicht möglich. Die Fotobox dafür über ihre eigene Adresse im Browser öffnen.':homeTip)};
+$('full').onclick=async()=>{try{if(fsOn())await(document.exitFullscreen||document.webkitExitFullscreen).call(document);else{$('dset').close();await(root.requestFullscreen||root.webkitRequestFullscreen).call(root)}}catch{if(!$('dset').open)$('dset').showModal();fsText(inClaude?'Hier in der Vorschau nicht möglich. Die Fotobox dafür über ihre eigene Adresse im Browser öffnen.':homeTip)}};
+for(const e of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(e,()=>{fsText();fit()});fsText();
+$('fauto').hidden=inClaude;
 (async()=>{qr();note();quiet();fit();segs();showAdd();noCam('');if(S.logo)try{logo=await img(S.logo)}catch{S.logo=''}showAdd();await buildFrames();load();if(!inClaude)startCam()})();
 }
 </script></body></html>
